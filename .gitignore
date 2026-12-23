@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+_ci_sample.html
+dist/
+.DS_Store

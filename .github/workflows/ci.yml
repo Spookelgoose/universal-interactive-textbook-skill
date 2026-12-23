@@ -1,0 +1,28 @@
+name: Textbook Skill v3.4 QA CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-compiler-and-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile v3.4 Course Template (Enforces quality.py Gates)
+        run: python3 -X utf8 scripts/build_textbook.py templates/course-spec.template.json --out _ci_sample.html
+
+      - name: Run Independent Key & Reversed-Key Negative-Control Verifier
+        run: python3 -X utf8 scripts/verify_keys.py templates/course-spec.template.json
+
+      - name: Run Structural, Offline, Dark-Mode SVG & Integrity Auditor
+        run: python3 -X utf8 scripts/audit_book.py _ci_sample.html

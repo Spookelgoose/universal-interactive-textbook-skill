@@ -1,0 +1,251 @@
+{
+  "course_code": "Example unit",
+  "title": "Data Structures and Algorithms",
+  "discipline": "University Computer Science (Algorithms)",
+  "lang": "en",
+  "overview": "Practise two decisions: how to restore heap order and when the smallest tentative distance is safe to finalise. Try the two timed papers after working through the lessons. Independent sample unit, not an official course or past paper.",
+  "syllabus_crosswalk": [
+    [
+      "1. Binary Min-Heaps",
+      "Data Structures Module: Priority Queues & Heap Operations",
+      "Array index arithmetic, sift-up trace, O(n) build-heap intuition"
+    ],
+    [
+      "2. Dijkstra & Edge Cases",
+      "Data Structures Module: Shortest Paths in Weighted Graphs",
+      "Prove greedy finality under w >= 0 and construct negative-edge counterexample"
+    ]
+  ],
+  "verification_checks": [
+    "7 // 2 == 3 and 3 // 2 == 1",
+    "5 + (-3) == 2 and 2 < 4",
+    "min(4, 5 + (-3)) == 2"
+  ],
+  "lessons": [
+    {
+      "id": "algdemo-l1",
+      "title": "1. Binary Min-Heap Invariant & Array Representation",
+      "level": "Foundation → Complexity Analysis",
+      "prereq": "Complete binary trees, 1-indexed arrays, and Big-O logarithmic bounds.",
+      "terms": "Heap-order property (every parent key <= both children's keys); Complete binary tree (all levels full except possibly the last, filled left-to-right); Sift-up / Percolate-up (swapping a newly inserted leaf upwards until heap order is restored).",
+      "intuition": [
+        "A min-heap is a complete binary tree. All levels above the last are full. The last fills from left to right. Each parent has a key no greater than either child. Follow the path from the root to any key. Every step keeps or increases the value, so the root must be a minimum. This says nothing about the order of two siblings.",
+        "Because a complete binary tree of n nodes has height floor(log₂ n), a sift-up makes at most floor(log₂ n) swaps."
+      ],
+      "code_or_formula": "1-indexed Min-Heap: A = [_, 4, 10, 9, 14, 18, 12]\nparent(i) = floor(i / 2)   left(i) = 2i   right(i) = 2i + 1\nInsert(2) at index 7 -> compare A[3]=9 (swap) -> compare A[1]=4 (swap) -> root!",
+      "worked_steps": [
+        "Step 1: Append the new key `2` at the next complete-tree slot: index `7` (`A[7] = 2`).",
+        "Step 2: Compare with `parent(7) = floor(7/2) = 3` (`A[3] = 9`). Since `2 < 9`, swap `A[7]` and `A[3]`.",
+        "Step 3: Compare index `3` (`2`) with `parent(3) = floor(3/2) = 1` (`A[1] = 4`). Since `2 < 4`, swap `A[3]` and `A[1]`.",
+        "Step 4: Index `1` is the root; stop. Resulting 1-indexed array: `[_, 2, 10, 4, 14, 18, 12, 9]` (verified: `2<=10, 2<=4, 10<=14, 10<=18, 4<=12, 4<=9`)."
+      ],
+      "diagnostics": [
+        {
+          "prompt": "In a 1-indexed binary min-heap `A = [_, 4, 10, 9, 14, 18, 12]`, you insert key `2` at index 7. After sift-up finishes, what key sits at index 3?",
+          "correct": "4 (originally the root, swapped down when 2 moved from index 3 to index 1).",
+          "distractor": "9 (it stays at index 3 while 2 jumps directly to index 1).",
+          "hint": "Trace BOTH swaps in order: index 7 swaps with index 3 first, then index 3 swaps with index 1.",
+          "explanation": "Swap 1 puts `2` at index 3 and `9` at index 7. Swap 2 puts `2` at index 1 and `4` at index 3. Final array: `[_, 2, 10, 4, 14, 18, 12, 9]`.",
+          "semantic_anchor": "4 (originally the root",
+          "revisit": 0,
+          "retry": "Can the right child be smaller than the left?",
+          "retry_answer": "Yes. The invariant compares each child only with its parent."
+        },
+        {
+          "prompt": "Can you find the MAXIMUM key in a binary min-heap of n elements in O(1) time?",
+          "correct": "No—the maximum can sit at ANY leaf (roughly n/2 leaves), requiring Theta(n) scans in the worst case.",
+          "distractor": "Yes—it is always stored at the very last array index A[n].",
+          "hint": "Does the min-heap invariant impose any order between sibling subtrees or among leaves?",
+          "explanation": "Heap order constrains parent-child pairs only, never leaves relative to one another. The maximum must be a leaf, and checking all ceil(n/2) leaves takes Theta(n).",
+          "semantic_anchor": "No—the maximum can sit at ANY leaf",
+          "revisit": 1,
+          "retry": "Which positions share parent 4?",
+          "retry_answer": "8 and 9. Both give 4 when divided by 2 and rounded down."
+        }
+      ],
+      "written_transfer": {
+        "prompt": "Explain intuitively why bottom-up `Build-Heap` (running sift-down from index floor(n/2) down to 1) runs in O(n) time rather than O(n log n) time, whereas inserting n items one by one via sift-up takes O(n log n) worst-case time.",
+        "model": "In bottom-up `Build-Heap`, at least n/2 nodes are leaves (height 0, zero sift-down work), at most n/4 nodes have height 1 (<= 1 swap each), at most n/8 have height 2 (<= 2 swaps each), and only 1 root has height log₂ n. Total work is bounded by sum_{h=0}^{log n} (n / 2^(h+1)) * h <= n * sum_{h=0}^inf (h / 2^(h+1)) = O(n). By contrast, repeated top-down sift-up pushes the MOST numerous nodes (the n/2 leaves) all the way up log₂ n levels in a descending input, costing Theta(n log n).",
+        "checklist": "Contrasted height distribution (most nodes near leaves with tiny sift-down height vs large sift-up depth) and cited the geometric series sum h / 2^h converging to a constant?",
+        "minutes": 8,
+        "marks": 6,
+        "rubric": "2 marks for counting nodes by height, 2 for bounding the sum of their work, 1 for contrasting repeated insertion and 1 for justifying the worst case."
+      },
+      "goal": "Trace a heap insertion using array indices.",
+      "prediction": "Does the smallest key being first mean the whole array is sorted?",
+      "prediction_answer": "No. A heap compares parents with children, leaving siblings unordered.",
+      "teaching": [
+        {
+          "title": "A local rule",
+          "example": "In [2, 8, 3], both children exceed 2. Neither child is the parent of the other.",
+          "question": "Can the right child be smaller than the left?",
+          "answer": "Yes. The invariant compares each child only with its parent."
+        },
+        {
+          "title": "Find the parent",
+          "example": "One-based indexing gives node i children 2i and 2i+1. Both map back to i by integer division by 2.",
+          "question": "Which positions share parent 4?",
+          "answer": "8 and 9. Both give 4 when divided by 2 and rounded down."
+        }
+      ],
+      "step_questions": [
+        "Which position preserves the complete tree shape?",
+        "Which parent must 2 be compared with first?",
+        "Find the new parent after the first swap.",
+        "Check every parent-child pair. Why can you stop?"
+      ],
+      "recall": [
+        {
+          "question": "Find the parent of index 13 using one-based indexing.",
+          "answer": "6, since 13 = 2×6 + 1."
+        },
+        {
+          "question": "Is [3, 7, 4, 5] a min-heap?",
+          "answer": "No. Index 4 holds 5 below 7."
+        },
+        {
+          "question": "Why can insertion ignore the other subtree?",
+          "answer": "Only the new node’s ancestor path can acquire a violation."
+        }
+      ],
+      "experiment": "Predict the indices visited by the new key before moving the slider.",
+      "experiment_answer": "The path is 7 → 3 → 1, so no sibling comparison is needed.",
+      "stimulus": "Insert 2 into the one-based min-heap [_, 4, 10, 9, 14, 18, 12]. The underscore is an unused position."
+    },
+    {
+      "id": "algdemo-l2",
+      "title": "2. Dijkstra's Algorithm: Greedy Invariant & Negative-Edge Failure",
+      "level": "Intermediate → Exam Proof & Edge Cases",
+      "prereq": "Weighted directed graphs, edge relaxation (`if dist[u] + w(u,v) < dist[v]`), and priority queues.",
+      "terms": "Greedy choice invariant (once vertex u is popped with minimum tentative distance from the priority queue, dist[u] equals its true shortest-path distance); Negative-weight edge (an edge with w < 0 that can break Dijkstra's monotonicity invariant).",
+      "intuition": [
+        "A distance label is the best route found so far. Relaxing an edge means replacing a label if a cheaper route has appeared. Start the source at zero and all others at infinity. Each round takes the smallest unsettled label and finalises it. With nonnegative edges, a detour through a more expensive unsettled label cannot later become cheaper. That is what permits a permanent decision.",
+        "A negative edge can make a later detour cheaper. This breaks the guarantee even if some graphs still give correct answers. Draw S → A with cost 4 and S → B with cost 5. Add B → A with cost −3. The route through B costs 2. A version that closes A at 4 and never updates closed nodes misses that route."
+      ],
+      "code_or_formula": "Counterexample graph (source S):\n  S -> A (weight 4)\n  S -> B (weight 5)\n  B -> A (weight -3)\nDijkstra pops A first (dist[A]=4, LOCKED!), missing S->B->A of total weight 5 + (-3) = 2.",
+      "worked_steps": [
+        "Step 1: Initialise `dist[S] = 0`, `dist[A] = inf`, `dist[B] = inf`. Pop `S` and relax outgoing edges: `dist[A] = 4`, `dist[B] = 5`.",
+        "Step 2: Priority queue holds `(A: 4)` and `(B: 5)`. Dijkstra pops minimum `A` (`4`) and marks `A` FINALISED.",
+        "After B is popped, the route through B costs 5 − 3 = 2. A is already closed at 4. The version that ignores edges into closed vertices reports 4 instead of 2. The failure occurs at finalisation, not during arithmetic."
+      ],
+      "diagnostics": [
+        {
+          "prompt": "In the graph `S -> A (4)`, `S -> B (5)`, `B -> A (-3)`, what distance does standard Dijkstra (finalising each popped vertex once) report for `A`, vs the true shortest distance?",
+          "correct": "Dijkstra reports 4, whereas the true shortest distance is 2 (via S -> B -> A).",
+          "distractor": "Dijkstra still finds 2 because it checks edge B -> A before locking A.",
+          "hint": "Which vertex has the smaller tentative distance in the priority queue right after relaxing S: A (4) or B (5)?",
+          "explanation": "A (4) is popped and finalised BEFORE B (5) is ever expanded, so Dijkstra misses the negative-weight shortcut B -> A (-3).",
+          "semantic_anchor": "Dijkstra reports 4",
+          "revisit": 0,
+          "retry": "Does discovering a route prove it is shortest?",
+          "retry_answer": "No. A cheaper route may still be undiscovered."
+        },
+        {
+          "prompt": "A student suggests fixing negative edge weights by adding a large constant `+C` to EVERY edge weight so all edges become >= 0, then running Dijkstra. Why does this trick FAIL?",
+          "correct": "Adding `+C` penalises paths with MORE edges unevenly (a k-edge path gains `+kC`), changing which path is shortest.",
+          "distractor": "Adding `+C` leaves the relative ranking of all paths unchanged, so the trick works.",
+          "hint": "Compare a 1-edge path of weight 4 with a 2-edge path of weight 2 (`5 + (-3)`) after adding `+5` to every edge!",
+          "explanation": "After adding `+5` to every edge: 1-edge `S->A` becomes `9`, while 2-edge `S->B->A` becomes `10 + 2 = 12`—reversing the winner! Use Bellman-Ford (O(VE)) for negative weights.",
+          "semantic_anchor": "penalises paths with MORE edges",
+          "revisit": 1,
+          "retry": "Does every negative edge force a wrong answer?",
+          "retry_answer": "No. It removes the general guarantee. A particular graph can still happen to work."
+        }
+      ],
+      "written_transfer": {
+        "prompt": "Using a binary min-heap priority queue on a connected graph with V vertices and E edges (all weights >= 0), derive the worst-case time complexity of Dijkstra's algorithm AND state one suitable alternative algorithm if negative edges exist (with no negative cycles), giving its complexity.",
+        "model": "Each of the V vertices is extracted from the min-heap once: O(V log V). Each of the E directed edges triggers at most one relaxation (`decrease-key` or lazy push into the heap): O(E log V). Total time is O((V + E) log V), which simplifies to O(E log V) for connected graphs (E >= V - 1). If negative edge weights may exist (with no negative-weight cycles reachable from S), switch to Bellman-Ford, which relaxes all E edges V - 1 times in O(VE) time and detects negative cycles on an extra V-th pass.",
+        "checklist": "Separated Extract-Min O(V log V) from Edge-Relax O(E log V)? Stated O((V+E) log V)? Named Bellman-Ford with O(VE) complexity and negative-cycle detection?",
+        "minutes": 8,
+        "marks": 6,
+        "rubric": "1 mark for counting extractions, 1 for queue cost, 1 for relaxation count, 1 for relaxation cost, 1 for the combined bound and 1 for a correct alternative with complexity."
+      },
+      "goal": "Find the precise assumption behind a greedy choice.",
+      "prediction": "A direct route costs 4. Could a route beginning with a cost of 5 beat it?",
+      "prediction_answer": "Only if a later edge reduces the total. Nonnegative costs prevent this.",
+      "teaching": [
+        {
+          "title": "Tentative and final",
+          "example": "A tentative distance is the cheapest route discovered so far. Finalising it means promising never to improve it.",
+          "question": "Does discovering a route prove it is shortest?",
+          "answer": "No. A cheaper route may still be undiscovered."
+        },
+        {
+          "title": "When finalisation fails",
+          "example": "A later edge of weight −3 can turn a route costing 5 into one costing 2.",
+          "question": "Does every negative edge force a wrong answer?",
+          "answer": "No. It removes the general guarantee. A particular graph can still happen to work."
+        }
+      ],
+      "step_questions": [
+        "List the tentative distances after leaving S.",
+        "Which vertex is finalised first after S?",
+        "What cheaper route appears too late?"
+      ],
+      "recall": [
+        {
+          "question": "S→A costs 6 and S→B costs 8. Can a nonnegative edge from B improve A?",
+          "answer": "No. The route via B starts at 8."
+        },
+        {
+          "question": "What if B→A costs −5?",
+          "answer": "The route costs 3 and beats 6."
+        },
+        {
+          "question": "Does adding 5 to every edge always preserve shortest paths?",
+          "answer": "No. A two-edge path gains 10 while a direct edge gains 5. A path costing 4 can lose to a direct route costing 6 after the change."
+        }
+      ],
+      "experiment": "Trace the priority queue by hand.",
+      "experiment_answer": "A finalised node is never reopened in this variant.",
+      "stimulus": "From S, follow directed edges S → A (4), S → B (5) and B → A (−3). Trace the version that never reopens a finalised vertex."
+    }
+  ],
+  "scope": "unit",
+  "exam_sets": [
+    {
+      "title": "Paper A · Trace and justify",
+      "minutes": 12,
+      "marks": 10,
+      "basis": "Original practice. Show the intermediate states. Use one-based indexing.",
+      "items": [
+        {
+          "lesson": "algdemo-l1",
+          "marks": 5,
+          "prompt": "Remove the minimum from [3, 5, 4, 9, 7, 8]. Replace the root with the last key. Show every swap. Explain why choosing the left child first could fail.",
+          "model": "Move 8 to the root, leaving [8, 5, 4, 9, 7]. Swap with 4 to obtain [4, 5, 8, 9, 7]. Index 3 has no children. Swapping with 5 would leave 5 above 4.",
+          "rubric": "1 removal, 1 replacement state, 1 smaller child, 1 final state, 1 explicit violation."
+        },
+        {
+          "lesson": "algdemo-l2",
+          "marks": 5,
+          "prompt": "Directed edges S→A 6, S→B 2, B→A 1, B→C 7, A→C 3. Give the finalisation order, the successive finite labels of C and the shortest route to C.",
+          "model": "S, B, A, C. B first gives C a label of 9 and reduces A to 3. A then gives C a label of 6. The route is S→B→A→C.",
+          "rubric": "1 order, 1 update of A, 1 each for 9 and 6, 1 route."
+        }
+      ]
+    },
+    {
+      "title": "Paper B · Find the flaw",
+      "minutes": 14,
+      "marks": 10,
+      "basis": "Original transfer practice. Give a counterexample before proposing a fix.",
+      "items": [
+        {
+          "lesson": "algdemo-l1",
+          "marks": 5,
+          "prompt": "A scheduler using a min-heap claims that the last slot always contains the least urgent job, meaning the largest key. Disprove this with exactly five distinct keys. Identify the positions that need checking and justify the cost.",
+          "model": "[1, 3, 2, 9, 5] is valid. The maximum 9 is at index 4. Check leaves 3, 4 and 5. Every internal node has a larger descendant for distinct keys. About half the keys are leaves and no order is guaranteed among them, so scanning them takes linear time.",
+          "rubric": "1 valid heap, 1 counterexample, 1 leaf indices, 1 descendant argument, 1 cost with reason."
+        },
+        {
+          "lesson": "algdemo-l2",
+          "marks": 5,
+          "prompt": "A delivery planner stops as soon as the target first receives a finite label. Give a directed three-vertex example with strictly positive edge weights where this fails. When is it safe to stop and why?",
+          "model": "Use S→T 9, S→X 2, X→T 1. Discovery sets T to 9, but the route via X costs 3. Stop when T is extracted as the minimum valid unsettled label. Any route through a remaining unsettled vertex costs at least this much because no edge reduces cost.",
+          "rubric": "1 graph, 1 first label, 1 better path, 1 stopping rule, 1 proof using nonnegative costs."
+        }
+      ]
+    }
+  ]
+}
