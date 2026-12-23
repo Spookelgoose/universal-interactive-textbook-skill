@@ -9,7 +9,7 @@ Double-click any of the three complete, standalone offline textbooks in `demos/`
 
 These real full-scale books define the exact visual polish, teaching depth, diagnostic feedback, and exam rigor expected of every textbook created with this skill.
 
-## 2. Building Your Own Course Textbook (HKU, University, or Exam Prep)
+## 2. Building Your Own Course Textbook (University, Professional, or Exam Prep)
 
 1. Extract `universal-interactive-textbook.zip` into your local skills directory:
    - Windows: `%USERPROFILE%\.agents\skills\universal-interactive-textbook\`

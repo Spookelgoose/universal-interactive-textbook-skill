@@ -10,21 +10,67 @@ from __future__ import annotations
 import argparse, re, json
 from pathlib import Path
 
-FORBIDDEN_EXTERNAL = re.compile(r'(?:src|href)\s*=\s*["\']https?://', re.IGNORECASE)
-FORBIDDEN_ABS_PATHS = re.compile(r'[A-Za-z]:\\(?:Users|Documents)\\|/(?:Users|home)/[^/\s"\']+/', re.IGNORECASE)
-HARDCODED_SVG_HEX = re.compile(r'(?:fill|stroke)\s*[:=]\s*["\']?(?:#fff(?:fff)?|#000(?:000)?|#faf7ef|#fffdf7|#f9fcfb)\b', re.IGNORECASE)
+FORBIDDEN_EXTERNAL = re.compile(
+    r'(?:src|href)\s*=\s*["\'](?:https?:)?//'
+    r'|url\(\s*["\']?(?:https?:)?//'
+    r'|fetch\(\s*["\'](?:https?:)?//'
+    r'|@import\b[^;\n]*(?:https?:)?//'
+    r'|["\'\(\s]//cdn[\w.-]*/',
+    re.IGNORECASE,
+)
+FORBIDDEN_STYLE_IMPORT = re.compile(r'@import\b', re.IGNORECASE)
+FORBIDDEN_ABS_PATHS = re.compile(
+    r'(?:[A-Za-z]:(?:\\{1,2}|/)(?:Users|Documents|Gemini|Projects)(?:\\{1,2}|/))'
+    r'|(?:/(?:Users|home)/[^/\s"\'<>]+/)'
+    r'|(?:S:(?:\\{1,2}|/)Gemini\b)',
+    re.IGNORECASE,
+)
+UTB_SVGS_DEF = re.compile(
+    r'\bUTB_SVGS\s*(?:\.[A-Za-z_$][\w$]*\s*=|\[[^\]]+\]\s*=|=\s*(?:\{|window\.UTB_SVGS))'
+)
+HARDCODED_SVG_COLOR = re.compile(
+    r'(?:fill|stroke|background(?:-color|Color)?)\s*[:=]\s*["\']?\s*(?:#[0-9a-fA-F]{3,8}\b|(?:white|black)\b|rgba?\s*\()',
+    re.IGNORECASE,
+)
+HARDCODED_SVG_SETATTR = re.compile(
+    r'setAttribute\(\s*["\'](?:fill|stroke|style)["\']\s*,\s*["\'][^"\']*(?:#[0-9a-fA-F]{3,8}\b|\b(?:white|black)\b|rgba?\s*\()',
+    re.IGNORECASE,
+)
+
+
+def _iter_json_strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _iter_json_strings(v)
+    elif isinstance(obj, list):
+        for item in obj:
+            yield from _iter_json_strings(item)
+
+
+def _svg_id_defined(svg_blob: str, svg_id: str) -> bool:
+    esc = re.escape(svg_id)
+    patterns = (
+        rf'\bUTB_SVGS\s*\.\s*{esc}\s*=',
+        rf'\bUTB_SVGS\s*\[\s*["\']{esc}["\']\s*\]\s*=',
+        rf'(?:^|[,{{\s])["\']?{esc}["\']?\s*:\s*(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)',
+    )
+    return any(re.search(p, svg_blob) for p in patterns)
 
 def audit(html_path: Path) -> dict:
     txt = html_path.read_text(encoding='utf8')
     issues = []
 
     ext = FORBIDDEN_EXTERNAL.findall(txt)
+    for st_block in re.findall(r'<style(?:\s[^>]*)?>(.*?)</style>', txt, flags=re.S | re.IGNORECASE):
+        ext.extend(FORBIDDEN_STYLE_IMPORT.findall(st_block))
     if ext:
         issues.append(f"External network references found ({len(ext)}): {ext[:3]}")
 
     leaks = FORBIDDEN_ABS_PATHS.findall(txt)
     if leaks:
-        issues.append(f"Host/project path leakage found: {set(leaks)}")
+        issues.append(f"Host/project path leakage found: {sorted(set(leaks))}")
 
     required_patterns = [
         (r'data-theme="dark"', 'Dark theme CSS rules missing'),
@@ -43,13 +89,17 @@ def audit(html_path: Path) -> dict:
         if not re.search(pat, txt):
             issues.append(msg)
 
-    # Check custom SVG JS block (between courseData script and main reader IIFE) for hardcoded dark-mode-breaking hexes
-    scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', txt, flags=re.S)
-    for sc in scripts:
-        if 'UTB_SVGS' in sc and 'createElementNS' in sc:
-            bad_hex = HARDCODED_SVG_HEX.findall(sc)
-            if bad_hex:
-                issues.append(f"Hardcoded non-theme SVG hex found in SVG module: {set(bad_hex)} (use CSS var(--svg-*) tokens)")
+    # Check any <script> defining UTB_SVGS for hardcoded dark-mode-breaking colors
+    scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', txt, flags=re.S | re.IGNORECASE)
+    svg_scripts = [sc for sc in scripts if UTB_SVGS_DEF.search(sc)]
+    svg_blob = '\n'.join(svg_scripts)
+    for sc in svg_scripts:
+        bad_colors = HARDCODED_SVG_COLOR.findall(sc) + HARDCODED_SVG_SETATTR.findall(sc)
+        if bad_colors:
+            issues.append(
+                f"Hardcoded non-theme SVG color found in SVG module: {sorted(set(bad_colors))[:5]} "
+                "(use CSS var(--svg-*) tokens)"
+            )
 
     m = re.search(r'<script id="courseData" type="application/json">(.*?)</script>', txt, flags=re.S)
     lesson_count = 0
@@ -60,6 +110,16 @@ def audit(html_path: Path) -> dict:
     else:
         try:
             data = json.loads(m.group(1))
+            json_leaks = set()
+            json_ext = []
+            for s_val in _iter_json_strings(data):
+                json_leaks.update(FORBIDDEN_ABS_PATHS.findall(s_val))
+                json_ext.extend(FORBIDDEN_EXTERNAL.findall(s_val))
+            if json_leaks:
+                issues.append(f"Host/project path leakage found in decoded courseData: {sorted(json_leaks)}")
+            if json_ext:
+                issues.append(f"External network references found in decoded courseData ({len(json_ext)}): {json_ext[:3]}")
+
             lessons = data.get('lessons', [])
             lesson_count = len(lessons)
             if lesson_count == 0:
@@ -67,6 +127,10 @@ def audit(html_path: Path) -> dict:
             lesson_ids = {l.get('id') for l in lessons}
             for l in lessons:
                 lid = l.get('id', '?')
+                sid = l.get('svg_id')
+                if sid:
+                    if not isinstance(sid, str) or not _svg_id_defined(svg_blob, sid):
+                        issues.append(f"Missing SVG renderer for svg_id={sid!r} in lesson {lid}")
                 iv = l.get('interview_defense')
                 if iv is not None:
                     defend_count += 1
@@ -82,7 +146,14 @@ def audit(html_path: Path) -> dict:
                         issues.append(f"Invalid code_stepper structure in lesson {lid}")
                     else:
                         for idx_s, st in enumerate(steps):
-                            if not isinstance(st, dict) or type(st.get('line')) is not int or not (0 <= st['line'] < len(lines)) or not str(st.get('note', '')).strip():
+                            if (
+                                not isinstance(st, dict)
+                                or type(st.get('line')) is not int
+                                or not (0 <= st['line'] < len(lines))
+                                or not str(st.get('note', '')).strip()
+                                or not isinstance(st.get('state'), dict)
+                                or len(st['state']) < 1
+                            ):
                                 issues.append(f"Invalid code_stepper step {idx_s} in lesson {lid}")
             for exam in data.get('exam_sets', []):
                 for item in exam.get('items', []):

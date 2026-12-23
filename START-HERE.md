@@ -1,4 +1,4 @@
-# START-HERE.md — Universal Interactive Textbook Skill (v3.2)
+# START-HERE.md — Universal Interactive Textbook Skill (v3.4)
 
 This folder is a **self-contained, portable, zero-external-dependency skill package** for authoring, verifying, and delivering standalone offline interactive textbooks across any academic or professional discipline (university CS/FinTech, mathematics, sciences, accounting/finance/economics, languages/humanities, and secondary exam syllabi).
 
@@ -16,8 +16,8 @@ This folder is a **self-contained, portable, zero-external-dependency skill pack
   - `demos/DSE-Biology.html`
   - `demos/DSE-Chinese.html`
 - `references/` — 8 modular progressive-disclosure guides (`01` through `08`).
-- `scripts/` — Zero-dependency Python 3.10+ & Node/Playwright QA tools (`build_textbook.py`, `quality.py`, `verify_keys.py`, `audit_book.py`, `test_reader.cjs`, `checkpoint.py`, `tutor_companion_template.py`).
-- `templates/` — Starter spec (`course-spec.template.json`), DSE-matched editorial reader (`reader.css`, `reader.js`), interactive SVG starter (`interactive-svg-starter.js`), intake checklist, and honest benchmark ledger.
+- `scripts/` — Zero-dependency Python 3.10+ & Node/Playwright QA tools (`build_textbook.py`, `quality.py`, `verify_keys.py`, `audit_book.py`, `test_skill_suite.py`, `test_reader.cjs`, `checkpoint.py`, `tutor_companion_template.py`).
+- `templates/` — Starter spec (`course-spec.template.json` exercising interactive SVG `Explore`, v3.4 `Trace` code-execution stepper, and v3.4 `Defend` 30-second interview defense), DSE-matched editorial reader (`reader.css`, `reader.js`), interactive SVG starter (`interactive-svg-starter.js`), intake checklist, and honest benchmark ledger.
 
 ## Quick 30-Second Compiler & Verification Smoke Test
 
@@ -26,4 +26,6 @@ python -X utf8 scripts/build_textbook.py templates/course-spec.template.json --o
 python -X utf8 scripts/verify_keys.py templates/course-spec.template.json
 python -X utf8 scripts/audit_book.py tmp/sample.html
 python -X utf8 scripts/tutor_companion_template.py --mock
+python -X utf8 scripts/test_skill_suite.py
+node scripts/test_reader.cjs tmp/sample.html
 ```

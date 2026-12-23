@@ -25,8 +25,9 @@
     }
   }
   const trim=t=>t.replace(/^\d+[.· ]+\s*/,'')
-  let pos=0,pages=[],filterQ='',printMode=false,activeTimer=null
-  function stopTimer(){if(activeTimer){clearInterval(activeTimer);activeTimer=null}}
+  let pos=0,pages=[],filterQ='',printMode=false
+  const activeTimers=new Set()
+  function stopTimer(){for(const id of activeTimers)clearInterval(id);activeTimers.clear()}
 
   // Add Print/Continuous toggle button to topbar controls
   const controls=D.querySelector('.controls')
@@ -74,17 +75,23 @@
     const d=fold(parent,exam.title+' · '+exam.minutes+' min · '+exam.marks+' '+tr('marks','分'))
     d.dataset.exampaper=String(n)
     el(d,'p',exam.basis)
-    // Live countdown timer bar
+    // Live countdown timer bar (isolated per paper so Paper B's Pause never stops Paper A)
     const tBar=el(d,'div',null,'exam-timer')
-    let rem=exam.minutes*60
+    let rem=exam.minutes*60,paperTimer=null
+    const stopPaper=()=>{if(paperTimer){clearInterval(paperTimer);activeTimers.delete(paperTimer);paperTimer=null}}
     const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`
     const tDisp=el(tBar,'strong',tr('Timer: ','計時：')+fmt(rem))
-    btn(tBar,tr('Start timer','開始計時'),()=>{
-      stopTimer()
-      activeTimer=setInterval(()=>{if(rem>0){rem--;tDisp.textContent=tr('Timer: ','計時：')+fmt(rem)}else{stopTimer();tDisp.textContent=tr('Time up!','時間到！')}},1000)
+    const startBtn=btn(tBar,tr('Start timer','開始計時'),()=>{
+      stopPaper()
+      if(rem<=0){rem=exam.minutes*60;tDisp.textContent=tr('Timer: ','計時：')+fmt(rem)}
+      paperTimer=setInterval(()=>{if(rem>0){rem--;tDisp.textContent=tr('Timer: ','計時：')+fmt(rem)}else{stopPaper();tDisp.textContent=tr('Time up!','時間到！')}},1000)
+      activeTimers.add(paperTimer)
     })
-    btn(tBar,tr('Pause','暫停'),()=>stopTimer())
-    btn(tBar,tr('Reset','重設'),()=>{stopTimer();rem=exam.minutes*60;tDisp.textContent=tr('Timer: ','計時：')+fmt(rem)})
+    startBtn.dataset.timer='start'
+    const pauseBtn=btn(tBar,tr('Pause','暫停'),()=>stopPaper())
+    pauseBtn.dataset.timer='pause'
+    const resetBtn=btn(tBar,tr('Reset','重設'),()=>{stopPaper();rem=exam.minutes*60;tDisp.textContent=tr('Timer: ','計時：')+fmt(rem)})
+    resetBtn.dataset.timer='reset'
 
     for(const [m,item] of exam.items.entries()){
       el(d,'h3',tr('Question ','第 ')+(m+1)+(zh?' 題':'')+' · '+item.marks+' '+tr('marks','分'))
@@ -170,14 +177,18 @@
         el(c,'p',txt)
         if(t?.example)info(c,t.example)
       })
-      if(l.comparison_table?.rows)table(c,l.comparison_table.rows,l.comparison_table.headers)
+      if(l.comparison_table?.rows&&l.comparison_table?.headers)table(c,l.comparison_table.rows,l.comparison_table.headers)
       if(l.code_or_formula)el(c,'pre',l.code_or_formula)
       if(l.code_stepper){
         const cs=l.code_stepper
         el(c,'h3',tr('Code Execution Trace: ','程式逐行追蹤：')+cs.title)
         el(c,'pre',cs.code_lines.map((ln,k)=>String(k+1).padStart(2,' ')+' | '+ln).join('\n'))
         const sol=el(c,'ol',null,'walk')
-        cs.steps.forEach(st=>el(sol,'li',`L${st.line+1}: ${st.note}`))
+        cs.steps.forEach(st=>{
+          const entries=Object.entries(st.state||{})
+          const stateTxt=entries.length?' ['+entries.map(([k,v])=>`${k}=${v}`).join(', ')+']':''
+          el(sol,'li',`L${st.line+1}: ${st.note}${stateTxt}`)
+        })
       }
       const ol=el(c,'ol',null,'walk')
       l.worked_steps.forEach(s=>el(ol,'li',s))
@@ -210,6 +221,7 @@
     const route=el(main,'div',null,'route')
     for(const name of new Set(pages.map(x=>x[0]))){
       const b=btn(route,name,()=>jump(name),'')
+      b.dataset.step=name
       if(name===part)b.setAttribute('aria-current','step')
       if(name==='Apply')b.dataset.fasttrack='1'
     }
@@ -234,7 +246,7 @@
       if(i===l.intuition.length-1&&l.code_or_formula)el(c,'pre',l.code_or_formula)
       el(fold(c,tr('Key terms','核心術語')),'p',l.terms)
       const m=l.comparison_table
-      if(m?.rows){
+      if(m?.rows&&m?.headers){
         const tDet=fold(c,m.caption||tr('Key Comparison Matrix','核心對照表'))
         if(i===l.intuition.length-1)tDet.open=true
         table(tDet,m.rows,m.headers)
@@ -251,7 +263,9 @@
     }else if(part==='Explore'){
       const c=panel(tr('Test a prediction','互動探索與驗證'))
       el(c,'p',l.experiment||tr('Predict what will change before adjusting the control. What stays the same?','調整滑桿前先預測結果，並觀察哪些量保持不變。'))
-      c.dataset.visual=l.svg_id;window.UTB_SVGS[l.svg_id](c)
+      c.dataset.visual=l.svg_id
+      if(typeof window.UTB_SVGS?.[l.svg_id]==='function')window.UTB_SVGS[l.svg_id](c)
+      else info(c,tr('Interactive visual unavailable ('+l.svg_id+').','互動視覺暫時無法載入（'+l.svg_id+'）。'))
       if(l.experiment_answer)el(fold(c,tr('Explain the result','原理解說')),'p',l.experiment_answer)
     }else if(part==='Trace'){
       const cs=l.code_stepper,c=panel(tr('Interactive Code Trace · ','互動程式逐行追蹤 · ')+cs.title)
@@ -285,8 +299,11 @@
         nextB.disabled=stepIdx===cs.steps.length-1
       }
       const prevB=btn(ctrls,tr('← Prev Step','← 上一步'),()=>{if(stepIdx>0){stepIdx--;renderStep()}})
+      prevB.dataset.stepper='prev'
       const nextB=btn(ctrls,tr('Next Step →','下一步 →'),()=>{if(stepIdx<cs.steps.length-1){stepIdx++;renderStep()}},'btn btn-primary')
-      btn(ctrls,tr('Reset','重設'),()=>{stepIdx=0;renderStep()})
+      nextB.dataset.stepper='next'
+      const resetB=btn(ctrls,tr('Reset','重設'),()=>{stepIdx=0;renderStep()})
+      resetB.dataset.stepper='reset'
       ctrls.appendChild(stepLbl)
       renderStep()
     }else if(part==='Practise'){
@@ -318,29 +335,37 @@
         const bLabels=zh?['下品（失分原因）','中品（可改進處）','上品（滿分要點）']:['Weak (Why it loses marks)','Average (What is missing)','Excellent (Full-mark standard)']
         w.bands.forEach((txt,idx)=>el(bBox,'p',bLabels[idx]+': '+txt))
       }
-      btn(d,'Hide the model and revise',()=>{d.open=false;tip.hidden=false;a.focus()})
-      const mark=btn(d,'Record self-review',()=>{
+      const hideBtn=btn(d,tr('Hide the model and revise','隱藏示例並修改'),()=>{d.open=false;tip.hidden=false;a.focus()})
+      hideBtn.dataset.action='hide-revise'
+      const mark=btn(d,tr('Record self-review','記錄自評'),()=>{
         if(!a.value.trim()){a.focus();return}
         s.checked=true;s.next=0;s.due=Date.now()+86400000;save();nav();jump('Review')
       },'btn btn-primary')
+      mark.dataset.action='record-review'
       mark.disabled=!a.value.trim()
       a.addEventListener('input',()=>{mark.disabled=!a.value.trim()})
       el(d,'small',tr('Self-review records an attempt, not an exam grade.','自評僅供學習記錄，並非正式評分。'),'muted')
     }else if(part==='Defend'){
       const iv=l.interview_defense,c=panel(tr('Interview Defense · 30-Second Verbal Walkthrough','面試答辯 · 30秒口頭拆解'))
+      c.dataset.defend='1'
       if(iv.code_anchor)info(c,tr('Exact Code / Repo Anchor: ','對應專案檔案：')+iv.code_anchor)
       const tBar=el(c,'div',null,'exam-timer')
-      let rem=30
+      let rem=30,pitchTimer=null
+      const stopPitch=()=>{if(pitchTimer){clearInterval(pitchTimer);activeTimers.delete(pitchTimer);pitchTimer=null}}
       const tDisp=el(tBar,'strong',tr('30s Pitch Timer: 00:30','30秒講解計時：00:30'))
-      btn(tBar,tr('Start 30s Pitch','開始30秒計時'),()=>{
-        stopTimer();rem=30;tDisp.textContent=tr('30s Pitch Timer: 00:30','30秒講解計時：00:30')
-        activeTimer=setInterval(()=>{if(rem>0){rem--;tDisp.textContent=tr('30s Pitch Timer: 00:','30秒講解計時：00:')+String(rem).padStart(2,'0')}else{stopTimer();tDisp.textContent=tr('Time up! Wrap up in 1 sentence.','時間到！用一句話收尾。')}},1000)
+      const pStart=btn(tBar,tr('Start 30s Pitch','開始30秒計時'),()=>{
+        stopPitch();rem=30;tDisp.textContent=tr('30s Pitch Timer: 00:30','30秒講解計時：00:30')
+        pitchTimer=setInterval(()=>{if(rem>0){rem--;tDisp.textContent=tr('30s Pitch Timer: 00:','30秒講解計時：00:')+String(rem).padStart(2,'0')}else{stopPitch();tDisp.textContent=tr('Time up! Wrap up in 1 sentence.','時間到！用一句話收尾。')}},1000)
+        activeTimers.add(pitchTimer)
       },'btn btn-primary')
-      btn(tBar,tr('Reset','重設'),()=>{stopTimer();rem=30;tDisp.textContent=tr('30s Pitch Timer: 00:30','30秒講解計時：00:30')})
+      pStart.dataset.pitchStart='1'
+      const pReset=btn(tBar,tr('Reset','重設'),()=>{stopPitch();rem=30;tDisp.textContent=tr('30s Pitch Timer: 00:30','30秒講解計時：00:30')})
+      pReset.dataset.pitchReset='1'
       el(c,'h3',tr('Interviewer Prompt (Speak Out Loud First)','面試官提問（先開口講一遍）'))
       el(c,'p',iv.pitch_prompt)
       field(c,l.id+'-pitch',iv.pitch_prompt)
       const pFold=fold(c,tr('Compare with Strong ("Hire") Spoken Answer','對照高分口頭回答'))
+      pFold.dataset.pitchFold='1'
       el(pFold,'p',iv.pitch_model)
       if(iv.red_flags)info(pFold,tr('Red Flags to Avoid: ','常見失分雷區：')+iv.red_flags)
       if(iv.followup_question){
@@ -373,9 +398,11 @@
     if(idx){
       state.resume=[idx,pos];lesson(sections[idx]);save()
       const footer=el(main,'div',null,'pager')
-      btn(footer,'← Previous',()=>pos?go(idx,pos-1):go(idx-1,-1))
+      const prevBtn=btn(footer,tr('← Previous','← 上一頁'),()=>pos?go(idx,pos-1):go(idx-1,-1))
+      prevBtn.dataset.nav='prev'
       const more=pos+1<pages.length
-      btn(footer,more?'Next →':idx+1<sections.length?'Next lesson →':'Study guide',()=>more?go(idx,pos+1):go((idx+1)%sections.length),'btn btn-primary')
+      const nextBtn=btn(footer,more?tr('Next →','下一頁 →'):idx+1<sections.length?tr('Next lesson →','下一課 →'):tr('Study guide','學習指南'),()=>more?go(idx,pos+1):go((idx+1)%sections.length),'btn btn-primary')
+      nextBtn.dataset.nav=more?'next':idx+1<sections.length?'next-lesson':'guide'
     }else intro()
     nav();main.focus({preventScroll:true});window.scrollTo(0,0)
   }

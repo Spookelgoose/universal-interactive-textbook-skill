@@ -7,7 +7,7 @@ Usage:
     python -X utf8 scripts/build_textbook.py path/to/spec.json --out path/to/book.html
 """
 from __future__ import annotations
-import argparse, hashlib, html, json
+import argparse, hashlib, html, json, re
 from pathlib import Path
 
 HTML_SHELL = r"""<!doctype html>
@@ -265,19 +265,28 @@ def build(spec_path: Path, out_path: Path) -> str:
     if spec.get('svg_module'):
         svg_path = (spec_path.parent / spec['svg_module']).resolve()
         svg_js = svg_path.read_text(encoding='utf8')
+        if re.search(r'<\s*/\s*script\b', svg_js, re.IGNORECASE):
+            raise ValueError(
+                f"Unsafe '</script' sequence detected in SVG module {svg_path.name}; "
+                "escape or remove it before embedding."
+            )
 
     safe_json = json.dumps(spec, ensure_ascii=False).replace('<', chr(92)+'u003c')
-    rendered = (
-        HTML_SHELL
-        .replace('__STYLE__', (Path(__file__).resolve().parents[1]/'templates/reader.css').read_text(encoding='utf-8-sig'))
-        .replace('__READER__', (Path(__file__).resolve().parents[1]/'templates/reader.js').read_text(encoding='utf-8-sig'))
-        .replace('__LANG__', html.escape(spec.get('lang', 'en')))
-        .replace('__TITLE__', html.escape(f"{spec['course_code']} — {spec['title']}"))
-        .replace('__COURSE_JSON__', safe_json)
-        .replace('__CUSTOM_SVG_JS__', svg_js)
+    mapping = {
+        '__STYLE__': (Path(__file__).resolve().parents[1]/'templates/reader.css').read_text(encoding='utf-8-sig'),
+        '__READER__': (Path(__file__).resolve().parents[1]/'templates/reader.js').read_text(encoding='utf-8-sig'),
+        '__LANG__': html.escape(spec.get('lang', 'en')),
+        '__TITLE__': html.escape(f"{spec['course_code']} — {spec['title']}"),
+        '__COURSE_JSON__': safe_json,
+        '__CUSTOM_SVG_JS__': svg_js,
+    }
+    rendered = re.sub(
+        r'__(?:STYLE|READER|LANG|TITLE|COURSE_JSON|CUSTOM_SVG_JS)__',
+        lambda m: mapping[m.group(0)],
+        HTML_SHELL,
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(rendered, encoding='utf8')
+    out_path.write_text(rendered, encoding='utf8', newline='\n')
     digest = hashlib.sha256(rendered.encode('utf8')).hexdigest()
     return digest
 

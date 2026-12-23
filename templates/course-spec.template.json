@@ -3,6 +3,7 @@
   "title": "Data Structures and Algorithms",
   "discipline": "University Computer Science (Algorithms)",
   "lang": "en",
+  "svg_module": "interactive-svg-starter.js",
   "overview": "Practise two decisions: how to restore heap order and when the smallest tentative distance is safe to finalise. Try the two timed papers after working through the lessons. Independent sample unit, not an official course or past paper.",
   "syllabus_crosswalk": [
     [
@@ -108,8 +109,37 @@
           "answer": "Only the new node’s ancestor path can acquire a violation."
         }
       ],
+      "svg_id": "demo_svg_1",
       "experiment": "Predict the indices visited by the new key before moving the slider.",
       "experiment_answer": "The path is 7 → 3 → 1, so no sibling comparison is needed.",
+      "code_stepper": {
+        "title": "Binary Min-Heap Sift-Up Trace",
+        "language": "Python (heap_insert)",
+        "code_lines": [
+          "A.append(key)",
+          "i = len(A) - 1",
+          "while i > 1 and A[i] < A[i // 2]:",
+          "    A[i], A[i // 2] = A[i // 2], A[i]",
+          "    i //= 2"
+        ],
+        "steps": [
+          {
+            "line": 0,
+            "state": { "key": 2, "len(A)": 8, "A[7]": 2 },
+            "note": "Append key=2 at index 7 (next complete-tree leaf slot)."
+          },
+          {
+            "line": 3,
+            "state": { "i": 7, "parent": 3, "A[3]": 2, "A[7]": 9 },
+            "note": "Since A[7]=2 < A[3]=9, swap index 7 with parent index 3."
+          },
+          {
+            "line": 3,
+            "state": { "i": 3, "parent": 1, "A[1]": 2, "A[3]": 4 },
+            "note": "Since A[3]=2 < A[1]=4, swap index 3 with root index 1; loop stops at i=1."
+          }
+        ]
+      },
       "stimulus": "Insert 2 into the one-based min-heap [_, 4, 10, 9, 14, 18, 12]. The underscore is an unused position."
     },
     {
@@ -198,6 +228,14 @@
       ],
       "experiment": "Trace the priority queue by hand.",
       "experiment_answer": "A finalised node is never reopened in this variant.",
+      "interview_defense": {
+        "code_anchor": "algorithms/shortest_paths/dijkstra.py :: dijkstra_min_heap()",
+        "pitch_prompt": "In 30 seconds, explain the exact greedy invariant that makes Dijkstra correct and give the smallest counterexample where a negative edge breaks it.",
+        "pitch_model": "Dijkstra pops the unsettled vertex u with minimum tentative distance and locks it permanently, which is valid only because every future detour through remaining vertices with nonnegative weights cannot produce a smaller total distance. With a single negative edge — S->A (4), S->B (5), B->A (-3) — A is locked at 4 before B is expanded, missing the length-2 path S->B->A; switching to Bellman-Ford in O(VE) restores correctness.",
+        "followup_question": "Why can you not just add +C to every edge weight so all weights become nonnegative, and then run Dijkstra?",
+        "followup_answer": "Adding +C shifts a k-edge path by +kC rather than a constant across all paths, penalising paths with more hops. Adding +5 to S->A (4) gives 9, while S->B->A (5 + -3 = 2) gains +10 to become 12, reversing which path is shortest.",
+        "red_flags": "Never claim Dijkstra works whenever there are no negative cycles — a single negative edge with zero cycles already breaks greedy finalisation!"
+      },
       "stimulus": "From S, follow directed edges S → A (4), S → B (5) and B → A (−3). Trace the version that never reopens a finalised vertex."
     }
   ],

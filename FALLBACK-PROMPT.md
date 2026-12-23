@@ -5,9 +5,9 @@ Open demos/DSE-Math-Core.html and demos/DSE-Biology.html locally for the intende
 
 The short demos illustrate the v3 schema only. Showcase books use a separate reader and are not reproduced automatically by the compiler. Keep them outside course-spec checks.
 
-## Version 3 · Required for any new book
+## Version 3.4 · Required for any new book
 
-Read references/08-course-standard.md before writing. For a complete textbook use scope course. Never use the short sample scope, copy demo length, compress a chapter into one lesson, or substitute a continuous article. Build a source-to-assessment map, split topics by independent skills, compile the paginated reader and test actual wrong-answer recovery. The data structures demo shows one small unit, not a course. A structural pass cannot certify teaching quality. This instruction supersedes older sample guidance.
+Read references/08-course-standard.md before writing. For a complete textbook use scope course. Never use the short sample scope, copy demo length, compress a chapter into one lesson, or substitute a continuous article. Build a source-to-assessment map, split topics by independent skills, compile the paginated reader (supporting v3.4 `Trace` interactive code-execution steppers and `Defend` 30-second spoken interview defense drills) and test actual wrong-answer recovery. The data structures demo shows one small unit, not a course. A structural pass cannot certify teaching quality. This instruction supersedes older sample guidance.
 
 Read QUICKSTART.md and references/07-access-and-transfer.md first. This edition requires explicit review of custom Python checks.
 
@@ -30,10 +30,12 @@ NON-NEGOTIABLE RULES:
    - Intuitive mental model ("why it works", never bare rules)
    - Step-by-step formal reasoning / derivation / worked example
    - Interactive visual or worked trace (theme-safe inline SVG using CSS variables, no hardcoded light backgrounds)
+   - For programming, systems, or algorithm lessons (v3.4 `Trace`): interactive line-by-line `code_stepper` execution trace showing live memory/variable state (`state` dict) and step-by-step commentary
    - Fast-track jump option so advanced learners can skip elementary scaffolding and tackle unfamiliar exam-level transfer directly
    - Diagnostic misconception check (realistic wrong choice -> smallest useful corrective hint without spoiling -> retry -> explanation)
    - Changed-context transfer check (different structure, not just new numbers)
    - Independent written/code/proof transfer task with spoiler-protected model, marking rubric, and "Hide model & revise" workflow
+   - For software/quant/engineering portfolio lessons (v3.4 `Defend`): 30-second spoken `interview_defense` drill with exact `code_anchor`, timed pitch prompt, model answer, tough follow-up trap + rebuttal, and red flags to avoid
    - For language/humanities/essay/explanation subjects: realistic multi-paragraph stimuli AND Annotated Weak / Average / Excellent sample answers explaining WHY weaker answers lose marks
    - Spaced revisit cue (1d / 3d / 7d)
 
@@ -68,5 +70,5 @@ NON-NEGOTIABLE RULES:
 ## Multi-AI Handover Protocol (Folder-Only)
 When switching providers mid-project:
 1. Never assume the next AI can read your chat history.
-2. Save current state in `START-HERE.md`, `RETURN.md`, and run `python -X utf8 scripts/checkpoint.py log`.
+2. Save current state in `START-HERE.md`, `RETURN.md`, and run `python -X utf8 scripts/checkpoint.py note "<msg>"`.
 3. Keep all previous verified builds immutable in read-only sibling folders; write new work only into a freshly versioned sibling directory.

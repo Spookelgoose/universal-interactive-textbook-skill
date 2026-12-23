@@ -18,7 +18,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compile v3.4 Course Template (Enforces quality.py Gates)
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Compile v3.4 Course Template (Enforces quality.py Gates, SVG, Trace & Defend)
         run: python3 -X utf8 scripts/build_textbook.py templates/course-spec.template.json --out _ci_sample.html
 
       - name: Run Independent Key & Reversed-Key Negative-Control Verifier
@@ -26,3 +31,15 @@ jobs:
 
       - name: Run Structural, Offline, Dark-Mode SVG & Integrity Auditor
         run: python3 -X utf8 scripts/audit_book.py _ci_sample.html
+
+      - name: Run Offline AI Tutor Companion Mock Self-Test
+        run: python3 -X utf8 scripts/tutor_companion_template.py --mock
+
+      - name: Run Python Regression Unit Tests
+        run: python3 -X utf8 scripts/test_skill_suite.py
+
+      - name: Install Playwright Chromium & Run Headless Reader E2E Tests (320/820/1360px Light & Dark)
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node scripts/test_reader.cjs _ci_sample.html

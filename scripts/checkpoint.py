@@ -10,7 +10,7 @@ Usage:
     python -X utf8 scripts/checkpoint.py status
 """
 from __future__ import annotations
-import argparse, json
+import argparse, json, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +24,7 @@ def append_entry(kind: str, message: str):
     }
     with LEDGER.open('a', encoding='utf8') as f:
         f.write(json.dumps(entry, ensure_ascii=False) + '\n')
-    print(f"[{kind.upper()}] {entry['ts_utc']} — {message}")
+    print(f"[{kind.upper()}] {entry['ts_utc']} - {message}")
 
 def show_status():
     if not LEDGER.exists():
@@ -36,6 +36,8 @@ def show_status():
         print(f"  {e['ts_utc']} [{e['kind']}] {e['message']}")
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='replace')
     ap = argparse.ArgumentParser(description='Folder-only checkpoint ledger.')
     sub = ap.add_subparsers(dest='cmd', required=True)
     for c in ('begin', 'note', 'done'):
